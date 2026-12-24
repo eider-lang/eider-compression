@@ -184,3 +184,7 @@ line (`czip gunzip < x.gz`) that `scripts/interop.sh` drives.
 Before 1.0 the library keeps the MAJOR.MINOR of the Eider toolchain it is built for (`eider =
 "0.8"`); `scripts/version.sh` and eider-lang's `scripts/version.sh check-siblings` verify it.
 See `CHANGELOG.md`.
+
+## Licence
+
+Copyright 2026 klxdev. Licensed under the [Apache License, Version 2.0](LICENSE).
