@@ -1,32 +1,39 @@
 # eider-compression
 
-Compression for Eider, written in Eider: **deflate** (RFC 1951), **zlib** (RFC 1950), **gzip**
-(RFC 1952) and **zstd** (RFC 8878). Package `compression`; it needs no capability (no `io`, no
-`clock`), so it runs anywhere a pure function can.
+**gzip, zlib, deflate and zstd for [Eider](https://github.com/eider-lang/eider-lang) programs, written in Eider, with limits against decompression bombs.**
 
-- Whole-buffer functions and streaming decoders and encoders that work in chunks.
-- `std/stream` Readers and Writers (`compression.streams`) that decompress or compress as they go.
-- CRC-32, Adler-32 and XXH64 (`compression.checksum`).
-- **Hard decompression-bomb limits** (`compression.Limits`): maximum output, maximum ratio,
-  zstd window, gzip header size. A limit stops the decoder before the output exists.
-- **Hostile input never traps.** Every failure is a `Result` carrying a `compression.Error`
-  (kind, message, input offset). The tests truncate and alter every byte of the test vectors and
-  run a fuzzer under ASan and UBSan.
-- Checked against the system's `gzip`, Python's `zlib` and `compression.zstd` (libzstd): what
-  they compress, this decodes, and the other way round (`scripts/interop.sh`).
+[Reference](docs/reference.md) · [In an HTTP server](docs/http.md) · [Development](docs/development.md) · [Changelog](CHANGELOG.md)
 
-## Using it
+> [!WARNING]
+> **Alpha.** The API changes with Eider's minor versions. It has had no outside security audit.
+> It is slower than zlib and libzstd, and its zstd encoder compresses less than libzstd ([Limits](#limits)).
 
-`eider.toml` of your package:
+- **Bombs are stopped early.** Output size, ratio, zstd window and gzip header size have limits, and a decoder stops before the output
+  exists, not after.
+- **Bad input is an error.** Every failure is a `Result` with a kind, a message and the input offset. The tests cut and alter every byte of
+  the test vectors, and a fuzzer runs under ASan and UBSan.
+- **Works with the usual tools.** The tests exchange data both ways with the system's `gzip`, Python's `zlib` and libzstd.
+- **Whole buffers or streams.** Compress a list of bytes in one call, feed a decoder in pieces of any size, or wrap a `std/stream`
+  Reader or Writer.
+- **Ready for HTTP.** `compression.codec` picks a coding from `Accept-Encoding` and decodes by `Content-Encoding`.
 
-```toml
-[deps.compression]
-git = "https://github.com/eider-lang/eider-compression"
-tag = "v0.8.0"
-uses = ["io", "clock"]      # what the package uses (`eider add` writes it; first used in streams.ei)
+## Get started
+
+You need [Eider](https://github.com/eider-lang/eider-lang#get-started) 0.11. In a project (`eider new app` makes one):
+
+```sh
+eider add compression --git https://github.com/klxdev/eider-compression.git --version 0.11.0
 ```
 
-```eider
+It prints that the package uses `clock` and `io`, and grants them in `eider.toml`. Only `compression.streams` needs them; the other modules are pure. Then import the modules you use, such as `compression.gzip`.
+
+## Examples
+
+The test suite covers these examples too, in [tests/readme_test.ei](tests/readme_test.ei).
+
+### Whole buffers
+
+```rust
 import compression
 import compression.gzip as gzip
 import compression.zstd as zstd
@@ -47,7 +54,49 @@ fn main() uses io {
 }
 ```
 
-(These examples are `tests/readme_test.ei`; they are compiled and run by `scripts/test.sh`.)
+```text
+gzip: 29 bytes back from 28
+zstd: 29 bytes back
+```
+
+### Data that arrives in pieces
+
+A decoder takes pieces of any size and appends to a `List` you own. Here the output may be at most 1,000,000 bytes.
+
+```rust
+import compression
+import compression.gzip as gzip
+import core.sys
+
+fn decode_pieces(pieces: List[List[u8]]) -> Result[List[u8], compression.Error] {
+    let mut dec = gzip.decoder(compression.limit_output(1000000))
+    let mut out: List[u8] = List.new()
+    for piece in pieces {
+        dec.feed(piece, inout out)?
+    }
+    dec.finish()?                 // Truncated if the stream was cut short
+    Ok(out)
+}
+
+fn main() uses io {
+    let packed = gzip.compress(sys.lit("streamed in pieces, streamed in pieces"), 6)
+    match decode_pieces(List[packed.slice(0, 7), packed.slice(7, packed.len())]) {
+        Ok(o) => print("pieces: {o.len()} bytes")
+        Err(e) => print("pieces failed: {e}")
+    }
+    match decode_pieces(List[packed.slice(0, 7)]) {
+        Ok(o) => print("pieces: {o.len()} bytes")
+        Err(e) => print("pieces failed: {e}")
+    }
+}
+```
+
+```text
+pieces: 38 bytes
+pieces failed: gzip: stream ends before the end of the member (7)
+```
+
+## What is in the box
 
 | module | what |
 |---|---|
@@ -60,131 +109,27 @@ fn main() uses io {
 | `compression.streams` | `DecodeReader[R]` and `EncodeWriter[W]` for `std.stream` |
 | `compression.checksum` | `crc32`, `adler32`, `xxh64` and their incremental forms |
 
-## Streams
-
-A decoder is fed in pieces of any size (one byte at a time works) and appends to a `List` you own:
-
-```eider
-fn decode_pieces(pieces: List[List[u8]]) -> Result[List[u8], compression.Error] {
-    let mut dec = gzip.decoder(compression.limit_output(1000000))
-    let mut out: List[u8] = List.new()
-    for piece in pieces {
-        dec.feed(piece, inout out)?
-    }
-    dec.finish()?                 // Truncated if the stream was cut short
-    Ok(out)
-}
-```
-
-An encoder is the mirror: `enc.write(chunk, inout out)`, `enc.flush(inout out)` (a sync flush: all
-input so far can be decoded, a message boundary), `enc.finish(inout out)`.
-
-`compression.streams` adapts both to `std.stream`: `decode_reader(reader, format, limits)` is a
-Reader whose bytes are the decompressed bytes of another Reader; `encode_writer(writer, format,
-level)` is a Writer that compresses what is written into another (`close()` writes the trailer).
-
-```eider
-let mut w = streams.encode_writer(stream.buffer(), codec.Gzip, 6)
-w.write(sys.lit("line one\n"))
-w.write(sys.lit("line two\n"))
-w.close()
-let mut r = streams.decode_reader(stream.reader(w.inner().bytes()), codec.Gzip, compression.limits())
-r.read_text()          // "line one\nline two\n"
-```
-
-A truncated stream reads as `UnexpectedEof`, any other error as `InvalidData`.
+The formats are RFC 1951 (deflate), RFC 1950 (zlib), RFC 1952 (gzip) and RFC 8878 (zstd). The [reference](docs/reference.md) covers
+streams, the default limits, what each format supports and the throughput table.
 
 ## Limits
 
-`compression.limits()` (the default of every whole-buffer function and decoder) allows
-
-| field | default | meaning |
-|---|---|---|
-| `max_output` | 64 MiB | most bytes a decoder produces |
-| `max_ratio` | 1100 | most output bytes per input byte fed... |
-| `ratio_floor` | 4 MiB | ...but at least this much is always allowed |
-| `max_window` | 8 MiB | most zstd window (and so memory) a frame may ask for |
-| `max_header` | 64 KiB | most bytes of a gzip header (name, comment, extra) |
-
-The output cap at any moment is the smaller of `max_output` and `max(ratio_floor, max_ratio *
-bytes_fed)`. Deflate cannot exceed about 1032:1, so 1100 never refuses a legitimate stream; a
-bomb, which is a few kilobytes that expand to gigabytes, hits the cap after at most a few
-megabytes of output and the decoder returns `TooLarge` or `RatioExceeded` with the offset. Use
-`compression.limit_output(n)` for a different `max_output` or `compression.unlimited()` for
-trusted data. The check is made per block (per 258-byte match for deflate), not after the fact:
-the output list never grows past the cap.
-
-## Formats and what is done
-
-- **deflate, zlib, gzip: complete.** Decode: stored, fixed and dynamic blocks, a 10-bit
-  table-driven Huffman decoder, resumable at any byte boundary, preset dictionaries (zlib),
-  multi-member gzip (RFC 1952 concatenation, zero padding ignored), header CRC, FEXTRA, FNAME and
-  FCOMMENT. Encode: levels 1..9 with zlib's parameters (greedy 1-3, lazy 4-9; hash chains), stored,
-  fixed or dynamic blocks by the computed size, length-limited code lengths, sync flush.
-- **zstd decode: complete for the format.** Raw, RLE and compressed blocks, Huffman literals
-  (1 and 4 streams, FSE-coded and direct weights, treeless), the sequence section with
-  predefined, RLE, FSE and repeat tables, repeat offsets, multiple frames, skippable frames,
-  the content checksum (XXH64), frame content size and window limits. Dictionaries (a frame with a
-  dictionary id) are refused with `Dictionary`.
-- **zstd encode: levels 0..3.** Level 0 stores (raw blocks, RLE for runs). Levels 1-3 find matches
-  with a hash chain over a 128 KiB window, emit literals raw (not Huffman-coded) and code the
-  sequences with the predefined FSE tables, with a raw/RLE fallback per block. Frames carry the
-  content checksum. libzstd decodes all of it; the compression ratio is lower than libzstd's at
-  the same level (see the table) because there is no Huffman literal coding, no
-  custom FSE tables, no optimal parser. Dictionaries are not supported.
 - **Not done:** zstd dictionaries (decode and encode), zstd Huffman literal encoding, zstd levels
   above 3, multi-threaded compression, deflate64, brotli.
+- **Speed:** in the [throughput table](docs/reference.md#throughput) deflate is 2 to 3 times slower than zlib. At level 3, zstd decodes about
+  4 times slower than libzstd and encodes about 15 times slower, with a lower ratio.
+- **Default output limit:** a decoder refuses more than 64 MiB. Pass your own limits for larger data, and always pass explicit limits for
+  data from the network.
 
-## Throughput
-
-On 8 MB of source text (`scripts/bench.sh`, one core, `-O2` through `eider build`), MB/s of
-uncompressed data; the reference rows are Python's zlib and libzstd on the same machine.
-
-| | ratio | encode | decode |
-|---|---|---|---|
-| deflate 1 | 3.15 | 77 | 222 |
-| deflate 3 | 3.37 | 67 | 222 |
-| deflate 6 | 3.72 | 33 | 229 |
-| deflate 9 | 3.76 | 18 | 229 |
-| gzip 6 | 3.72 | 32 | 163 |
-| zstd 0 (stored) | 1.00 | 205 | 250 |
-| zstd 1 | 2.67 | 24 | 157 |
-| zstd 3 | 3.07 | 18 | 182 |
-| (python zlib 6) | 3.76 | 76 | 611 |
-| (libzstd 3) | 3.83 | 265 | 735 |
-
-The Eider codecs are 2-4 times slower than zlib and libzstd at the same ratio, in line with
-what safe, checked, copy-on-write code costs; the output is byte-compatible.
-
-## HTTP: Content-Encoding
-
-eider-http is not changed by this library. `docs/http.md` shows the three places it is used:
-
-- **Responses**: `codec.negotiate(accept_encoding_bytes, List[codec.Zstd, codec.Gzip])` returns
-  the best coding the client accepts (q-values, `*`, `q=0`), then a streaming `Encoder` compresses
-  the body piece by piece; set `Content-Encoding` and `Vary: Accept-Encoding`.
-- **Request bodies**: `codec.format_of(content_encoding)` then `codec.decode(f, body, limits)`; a
-  `TooLarge` or `RatioExceeded` error is a `413`, any other error a `400`, an unknown coding `415`.
-- **Bombs**: always pass explicit limits for data from the network.
-
-## Developing
+## Development
 
 ```sh
-sh scripts/test.sh          # every tests/*.ei, TSan and ASan+UBSan runs, interop (gzip, python)
-sh scripts/bench.sh         # the throughput table
-sh scripts/version.sh check # VERSION, eider.toml and the changelog agree
+sh scripts/test.sh      # every test, sanitizer runs, and the exchange with gzip and Python
+sh scripts/bench.sh     # the throughput table
 ```
 
-`tests/vectors.ei` is generated by `scripts/gen-vectors.py` (system tools only; the output is
-committed, so the tests need nothing but the toolchain). `tests/tools/czip.ei` is a small command
-line (`czip gunzip < x.gz`) that `scripts/interop.sh` drives.
+More is in [docs/development.md](docs/development.md).
 
-## Versions
-
-Before 1.0 the library keeps the MAJOR.MINOR of the Eider toolchain it is built for (`eider =
-"0.8"`); `scripts/version.sh` and eider-lang's `scripts/version.sh check-siblings` verify it.
-See `CHANGELOG.md`.
-
-## Licence
+## License
 
 Copyright 2026 klxdev. Licensed under the [Apache License, Version 2.0](LICENSE).

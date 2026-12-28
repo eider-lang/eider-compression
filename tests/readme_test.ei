@@ -1,4 +1,4 @@
-// The examples of README.md and docs/http.md, run: they must keep compiling and doing what the text says.
+// The examples of README.md, docs/reference.md and docs/http.md, run: they must keep compiling and doing what the text says.
 
 import core.sys
 import std.stream
@@ -23,7 +23,7 @@ fn whole_buffers() uses io {
     }
 }
 
-// ---- README, "Streams": decode a body that arrives in pieces, appending to one List
+// ---- README, "Data that arrives in pieces", and docs/reference.md, "Streams": decode a body that arrives in pieces, appending to one List
 fn decode_pieces(pieces: List[List[u8]]) -> Result[List[u8], compression.Error] {
     let mut dec = gzip.decoder(compression.limit_output(1000000))
     let mut out: List[u8] = List.new()
@@ -73,7 +73,7 @@ fn main() uses io {
             None => print("Accept-Encoding: {h} -> none")
         }
     }
-    // README, "std/stream"
+    // docs/reference.md, "Streams": the `std/stream` adapters
     let mut w = streams.encode_writer(stream.buffer(), codec.Gzip, 6)
     match w.write(sys.lit("line one\n")) {
         Ok(_) => {}

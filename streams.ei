@@ -8,8 +8,8 @@
 //! message has the details and the offset).
 //!
 //! A compressed HTTP request body is read this way (`eider-http`'s `http.Body` is a Reader), a
-//! compressed response is written with an encode writer around the response stream; the README
-//! shows both.
+//! compressed response is written with an encode writer around the response stream;
+//! docs/reference.md ("Streams") shows both adapters.
 
 import std.stream
 import std.time
