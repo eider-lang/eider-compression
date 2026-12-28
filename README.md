@@ -21,7 +21,7 @@ Compression for Eider, written in Eider: **deflate** (RFC 1951), **zlib** (RFC 1
 
 ```toml
 [deps.compression]
-git = "https://github.com/klxdev/eider-compression"
+git = "https://github.com/eider-lang/eider-compression"
 tag = "v0.8.0"
 uses = ["io", "clock"]      # what the package uses (`eider add` writes it; first used in streams.ei)
 ```
