@@ -22,7 +22,7 @@
 You need [Eider](https://github.com/eider-lang/eider-lang#get-started) 0.11. In a project (`eider new app` makes one):
 
 ```sh
-eider add compression --git https://github.com/klxdev/eider-compression.git --version 0.11.0
+eider add compression --git https://github.com/eider-lang/eider-compression.git --version 0.11.1
 ```
 
 It prints that the package uses `clock` and `io`, and grants them in `eider.toml`. Only `compression.streams` needs them; the other modules are pure. Then import the modules you use, such as `compression.gzip`.
