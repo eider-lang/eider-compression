@@ -3,7 +3,7 @@
 //! `decode_reader(r, format, limits)` wraps a Reader of compressed bytes into a Reader of the
 //! decoded bytes; `encode_writer(w, format, level)` wraps a Writer into one that takes plain
 //! bytes and writes compressed ones. Both work in chunks, hold no more than one chunk's output
-//! (a decoded chunk is bounded by the limits), and report problems as `stream.Error`s: kind
+//! (a decoded chunk is bounded by the limits), and report problems as `ioerror.Error`s: kind
 //! `UnexpectedEof` for a truncated stream, `InvalidData` for any other decoding error (the
 //! message has the details and the offset).
 //!
@@ -11,17 +11,18 @@
 //! compressed response is written with an encode writer around the response stream;
 //! docs/reference.md ("Streams") shows both adapters.
 
+import std.ioerror
 import std.stream
 import std.time
 import compression
 import compression.codec as codec
 
-fn stream_error(e: compression.Error) -> stream.Error {
+fn stream_error(e: compression.Error) -> ioerror.Error {
     let kind = match e.kind {
-        compression.Truncated => stream.UnexpectedEof
-        _ => stream.InvalidData
+        compression.Truncated => ioerror.UnexpectedEof
+        _ => ioerror.InvalidData
     }
-    stream.error_text(kind, e.to_string())
+    ioerror.new(kind, e.to_string())
 }
 
 /// Reads the decoded bytes of a compressed Reader.
@@ -52,7 +53,7 @@ impl[R: stream.Reader] DecodeReader[R] {
     }
 
     // Takes in one more piece; false at the end of the stream.
-    fn pull(inout self, piece: List[u8]) -> Result[bool, stream.Error] {
+    fn pull(inout self, piece: List[u8]) -> Result[bool, ioerror.Error] {
         if piece.len() == 0 {
             self.eof = true
             match self.dec.finish() {
@@ -74,8 +75,8 @@ impl[R: stream.Reader] DecodeReader[R] {
 }
 
 impl[R: stream.Reader] stream.Reader for DecodeReader[R] {
-    fn read(inout self, max: usize) -> Result[List[u8], stream.Error] uses io {
-        if max == 0 { return Err(stream.error(stream.InvalidInput, "read: max must be at least 1")) }
+    fn read(inout self, max: usize) -> Result[List[u8], ioerror.Error] uses io {
+        if max == 0 { return Err(ioerror.new(ioerror.InvalidInput, "read: max must be at least 1")) }
         while true {
             match self.take(max) {
                 Some(p) => { return Ok(p) }
@@ -89,8 +90,8 @@ impl[R: stream.Reader] stream.Reader for DecodeReader[R] {
         Ok(List.new())
     }
 
-    fn read_by(inout self, max: usize, dl: time.Deadline) -> Result[List[u8], stream.Error] uses io, clock {
-        if max == 0 { return Err(stream.error(stream.InvalidInput, "read: max must be at least 1")) }
+    fn read_by(inout self, max: usize, dl: time.Deadline) -> Result[List[u8], ioerror.Error] uses io, clock {
+        if max == 0 { return Err(ioerror.new(ioerror.InvalidInput, "read: max must be at least 1")) }
         while true {
             match self.take(max) {
                 Some(p) => { return Ok(p) }
@@ -120,7 +121,7 @@ impl[W: stream.Writer] EncodeWriter[W] {
     fn inner(self) -> W { self.inner }
 
     /// Ends the compressed stream and flushes the Writer underneath. Writing after `close` is an error.
-    fn close(inout self) -> Result[(), stream.Error] uses io {
+    fn close(inout self) -> Result[(), ioerror.Error] uses io {
         if self.closed { return Ok(()) }
         self.closed = true
         let mut tmp: List[u8] = List.new()
@@ -133,7 +134,7 @@ impl[W: stream.Writer] EncodeWriter[W] {
         self.inner.flush()
     }
 
-    fn close_by(inout self, dl: time.Deadline) -> Result[(), stream.Error] uses io, clock {
+    fn close_by(inout self, dl: time.Deadline) -> Result[(), ioerror.Error] uses io, clock {
         if self.closed { return Ok(()) }
         self.closed = true
         let mut tmp: List[u8] = List.new()
@@ -148,8 +149,8 @@ impl[W: stream.Writer] EncodeWriter[W] {
 }
 
 impl[W: stream.Writer] stream.Writer for EncodeWriter[W] {
-    fn write(inout self, data: List[u8]) -> Result[usize, stream.Error] uses io {
-        if self.closed { return Err(stream.error(stream.BrokenPipe, "write after close")) }
+    fn write(inout self, data: List[u8]) -> Result[usize, ioerror.Error] uses io {
+        if self.closed { return Err(ioerror.new(ioerror.BrokenPipe, "write after close")) }
         let mut tmp: List[u8] = List.new()
         match self.enc.write(data, inout tmp) {
             Ok(_) => {}
@@ -162,8 +163,8 @@ impl[W: stream.Writer] stream.Writer for EncodeWriter[W] {
         Ok(data.len())
     }
 
-    fn write_by(inout self, data: List[u8], dl: time.Deadline) -> Result[usize, stream.Error] uses io, clock {
-        if self.closed { return Err(stream.error(stream.BrokenPipe, "write after close")) }
+    fn write_by(inout self, data: List[u8], dl: time.Deadline) -> Result[usize, ioerror.Error] uses io, clock {
+        if self.closed { return Err(ioerror.new(ioerror.BrokenPipe, "write after close")) }
         let mut tmp: List[u8] = List.new()
         match self.enc.write(data, inout tmp) {
             Ok(_) => {}
@@ -178,7 +179,7 @@ impl[W: stream.Writer] stream.Writer for EncodeWriter[W] {
 
     /// A sync flush: what was written so far reaches the Writer underneath and can be decoded
     /// by the peer from what it has received.
-    fn flush(inout self) -> Result[(), stream.Error] uses io {
+    fn flush(inout self) -> Result[(), ioerror.Error] uses io {
         if self.closed { return Ok(()) }
         let mut tmp: List[u8] = List.new()
         match self.enc.flush(inout tmp) {
@@ -192,7 +193,7 @@ impl[W: stream.Writer] stream.Writer for EncodeWriter[W] {
         self.inner.flush()
     }
 
-    fn flush_by(inout self, dl: time.Deadline) -> Result[(), stream.Error] uses io, clock {
+    fn flush_by(inout self, dl: time.Deadline) -> Result[(), ioerror.Error] uses io, clock {
         if self.closed { return Ok(()) }
         let mut tmp: List[u8] = List.new()
         match self.enc.flush(inout tmp) {

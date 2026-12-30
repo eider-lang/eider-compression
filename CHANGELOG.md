@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- For Eider 0.12: goes with the typed errors of its standard library (`stream.Error` is `ioerror.Error` there).
+
+
 ## 0.11.1
 
 - **New address: `https://github.com/eider-lang/eider-compression.git`** (it was under `klxdev`; eider-lang#314). A package is known by its address, so change
