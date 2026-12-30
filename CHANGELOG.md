@@ -1,9 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.12.0
 
 - For Eider 0.12: goes with the typed errors of its standard library (`stream.Error` is `ioerror.Error` there).
-
 
 ## 0.11.1
 

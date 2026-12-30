@@ -13,5 +13,5 @@ line (`czip gunzip < x.gz`) that `scripts/interop.sh` drives.
 ## Versions
 
 Before 1.0 the library keeps the MAJOR.MINOR of the Eider toolchain it is built for (`eider =
-"0.11"`); `scripts/version.sh` and eider-lang's `scripts/version.sh check-siblings` verify it.
+"0.12"`); `scripts/version.sh` and eider-lang's `scripts/version.sh check-siblings` verify it.
 See [CHANGELOG.md](../CHANGELOG.md).
