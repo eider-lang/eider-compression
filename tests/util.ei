@@ -6,21 +6,21 @@ import std.encoding
 import compression
 
 /// The LCG of scripts/gen-vectors.py (Knuth's MMIX constants, top 31 bits).
-pub type Rng = { s: u64 }
+type Rng = { s: u64 }
 
-pub fn rng(seed: u64) -> Rng { Rng(seed) }
+fn rng(seed: u64) -> Rng { Rng(seed) }
 
-pub fn next(inout r: Rng) -> u64 {
+fn next(inout r: Rng) -> u64 {
     r.s = r.s *% 6364136223846793005 +% 1442695040888963407
     r.s >> 33
 }
 
-fn words() -> List[str] {
+private fn words() -> List[str] {
     List["the", "quick", "brown", "fox", "jumps", "over", "lazy", "dog", "eider", "duck", "down", "compression", "stream", "block", "window", "literal", "match", "offset", "length", "table"]
 }
 
 /// Word-salad text of `n` bytes (the same as the vectors' `text(n, seed)`).
-pub fn text(n: usize, seed: u64) -> List[u8] {
+fn text(n: usize, seed: u64) -> List[u8] {
     let mut g = rng(seed)
     let w = words()
     let mut out: List[u8] = List.new()
@@ -34,7 +34,7 @@ pub fn text(n: usize, seed: u64) -> List[u8] {
 }
 
 /// Bytes that do not compress.
-pub fn noise(n: usize, seed: u64) -> List[u8] {
+fn noise(n: usize, seed: u64) -> List[u8] {
     let mut g = rng(seed)
     let mut out: List[u8] = List.new()
     while out.len() < n { out.push((next(inout g) & 255) as u8) }
@@ -42,7 +42,7 @@ pub fn noise(n: usize, seed: u64) -> List[u8] {
 }
 
 /// Text with runs and noise in it.
-pub fn mixed(n: usize, seed: u64) -> List[u8] {
+fn mixed(n: usize, seed: u64) -> List[u8] {
     let mut g = rng(seed)
     let mut out: List[u8] = List.new()
     while out.len() < n {
@@ -75,10 +75,10 @@ pub fn mixed(n: usize, seed: u64) -> List[u8] {
     out
 }
 
-pub fn zeros(n: usize) -> List[u8] { List.filled(0, n) }
+fn zeros(n: usize) -> List[u8] { List.filled(0, n) }
 
 /// The named input of the vectors.
-pub fn input(name: str) -> List[u8] {
+fn input(name: str) -> List[u8] {
     if name == "empty" { return List.new() }
     if name == "one" { return sys.lit("a") }
     if name == "hello" {
@@ -105,7 +105,7 @@ pub fn input(name: str) -> List[u8] {
     List.new()
 }
 
-pub fn same(a: List[u8], b: List[u8]) -> bool {
+fn same(a: List[u8], b: List[u8]) -> bool {
     if a.len() != b.len() { return false }
     let mut i: usize = 0
     while i < a.len() {
@@ -116,14 +116,14 @@ pub fn same(a: List[u8], b: List[u8]) -> bool {
 }
 
 /// `name: ok` or `name: FAIL ...`
-pub fn check(name: str, ok: bool) uses io {
+fn check(name: str, ok: bool) uses io {
     if ok { print("ok   {name}") } else { print("FAIL {name}") }
 }
 
-pub fn hex(b: List[u8]) -> String { encoding.hex(b) }
+fn hex(b: List[u8]) -> String { encoding.hex(b) }
 
 /// Counts a failure (printing it) unless `r` is `Ok(want)`.
-pub fn expect(name: String, r: Result[List[u8], compression.Error], want: List[u8], inout bad: i32) uses io {
+fn expect(name: String, r: Result[List[u8], compression.Error], want: List[u8], inout bad: i32) uses io {
     match r {
         Ok(o) => {
             if !same(o, want) {

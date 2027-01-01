@@ -13,31 +13,31 @@ import compression
 import compression.checksum as ck
 import compression.deflate as deflate
 
-const PH_HEADER: u32 = 0
-const PH_BODY: u32 = 1
-const PH_TRAILER: u32 = 2
-const PH_DONE: u32 = 3
-const PH_FAILED: u32 = 4
+private const PH_HEADER: u32 = 0
+private const PH_BODY: u32 = 1
+private const PH_TRAILER: u32 = 2
+private const PH_DONE: u32 = 3
+private const PH_FAILED: u32 = 4
 
 /// A streaming zlib decoder. Make one with `decoder(limits)`.
-pub type Decoder = {
+type Decoder = {
     lim: compression.Limits, inf: deflate.Inflater, phase: u32,
     hdr: List[u8], trail: List[u8], adler: ck.Adler32, dict: Option[List[u8]],
     fed: u64, err: Option[compression.Error],
 }
 
-pub fn decoder(lim: compression.Limits) -> Decoder {
+fn decoder(lim: compression.Limits) -> Decoder {
     Decoder(lim, deflate.inflater(lim), PH_HEADER, List.new(), List.new(), ck.adler32_new(), None, 0, None)
 }
 
 /// A decoder for streams that may use the preset dictionary `dict`.
-pub fn decoder_with_dictionary(lim: compression.Limits, dict: List[u8]) -> Decoder {
+fn decoder_with_dictionary(lim: compression.Limits, dict: List[u8]) -> Decoder {
     let mut d = decoder(lim)
     d.dict = Some(dict.copy())
     d
 }
 
-fn fail(inout d: Decoder, kind: compression.Kind, msg: str) -> compression.Error {
+private fn fail(inout d: Decoder, kind: compression.Kind, msg: str) -> compression.Error {
     d.phase = PH_FAILED
     let e = compression.error(kind, msg, d.fed)
     d.err = Some(e.copy())
@@ -172,11 +172,11 @@ impl Decoder {
 }
 
 /// Decodes a whole zlib stream with the default limits.
-pub fn decompress(data: List[u8]) -> Result[List[u8], compression.Error] {
+fn decompress(data: List[u8]) -> Result[List[u8], compression.Error] {
     decompress_with(data, compression.limits())
 }
 
-pub fn decompress_with(data: List[u8], lim: compression.Limits) -> Result[List[u8], compression.Error] {
+fn decompress_with(data: List[u8], lim: compression.Limits) -> Result[List[u8], compression.Error] {
     let mut d = decoder(lim)
     let mut out: List[u8] = List.new()
     d.feed(data, inout out)?
@@ -185,9 +185,9 @@ pub fn decompress_with(data: List[u8], lim: compression.Limits) -> Result[List[u
 }
 
 /// A streaming zlib encoder. Make one with `encoder(level)`.
-pub type Encoder = { def: deflate.Deflater, adler: ck.Adler32, started: bool, level: i32 }
+type Encoder = { def: deflate.Deflater, adler: ck.Adler32, started: bool, level: i32 }
 
-pub fn encoder(level: i32) -> Encoder {
+fn encoder(level: i32) -> Encoder {
     Encoder(deflate.deflater(level), ck.adler32_new(), false, level)
 }
 
@@ -234,7 +234,7 @@ impl Encoder {
 }
 
 /// Compresses `data` to a zlib stream; `level` is 0 to 9 (6 is the default, -1 means it).
-pub fn compress(data: List[u8], level: i32) -> List[u8] {
+fn compress(data: List[u8], level: i32) -> List[u8] {
     let mut e = encoder(level)
     let mut out: List[u8] = List.new()
     match e.write(data, inout out) {

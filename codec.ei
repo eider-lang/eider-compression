@@ -17,7 +17,7 @@ import compression.zstd as zstd
 
 /// The formats. `Deflate` decodes zlib or raw deflate (by the header) and encodes zlib. `Auto`
 /// decodes any of them by the first bytes. `Identity` copies.
-pub type Format =
+type Format =
     | Gzip
     | Zlib
     | Raw
@@ -28,7 +28,7 @@ pub type Format =
 
 /// The format a Content-Encoding (or Accept-Encoding) token names, ignoring case; None for
 /// others (`br`, `compress`, ...).
-pub fn format_of(name: List[u8]) -> Option[Format] {
+fn format_of(name: List[u8]) -> Option[Format] {
     let mut low: List[u8] = List.new()
     for c in name {
         low.push(if c >= 65 && c <= 90 { c + 32 } else { c })
@@ -40,7 +40,7 @@ pub fn format_of(name: List[u8]) -> Option[Format] {
     None
 }
 
-fn eq(b: List[u8], s: str) -> bool {
+private fn eq(b: List[u8], s: str) -> bool {
     let t = s.bytes()
     if b.len() != t.len() { return false }
     for i in 0..b.len() {
@@ -51,7 +51,7 @@ fn eq(b: List[u8], s: str) -> bool {
 
 /// The token to send in Content-Encoding for `f` (`Raw` and `Auto` have none: `deflate` and
 /// `identity`).
-pub fn name(f: Format) -> str {
+fn name(f: Format) -> str {
     match f {
         Gzip => "gzip"
         Zlib => "deflate"
@@ -65,7 +65,7 @@ pub fn name(f: Format) -> str {
 
 /// The format of a stream from its first bytes (at least 4 help): gzip and zstd by their magic
 /// numbers, zlib by a valid header, else raw deflate. None if `head` is empty.
-pub fn detect(head: List[u8]) -> Option[Format] {
+fn detect(head: List[u8]) -> Option[Format] {
     if head.len() == 0 { return None }
     if head.len() >= 2 && head[0] == 31 && head[1] == 139 { return Some(Gzip) }
     if head.len() >= 4 && head[0] == 40 && head[1] == 181 && head[2] == 47 && head[3] == 253 { return Some(Zstd) }
@@ -75,7 +75,7 @@ pub fn detect(head: List[u8]) -> Option[Format] {
     Some(Raw)
 }
 
-type Dec =
+private type Dec =
     | None_
     | G(gzip.Decoder)
     | Z(zlib.Decoder)
@@ -84,9 +84,9 @@ type Dec =
     | Copy
 
 /// A decoder for any format. Make one with `decoder(format, limits)`.
-pub type Decoder = { fmt: Format, lim: compression.Limits, d: Dec, head: List[u8], fed: u64 }
+type Decoder = { fmt: Format, lim: compression.Limits, d: Dec, head: List[u8], fed: u64 }
 
-pub fn decoder(fmt: Format, lim: compression.Limits) -> Decoder {
+fn decoder(fmt: Format, lim: compression.Limits) -> Decoder {
     let mut x = Decoder(fmt, lim, None_, List.new(), 0)
     match fmt {
         Gzip => { x.d = G(gzip.decoder(lim)) }
@@ -100,7 +100,7 @@ pub fn decoder(fmt: Format, lim: compression.Limits) -> Decoder {
     x
 }
 
-fn started(d: Dec) -> bool {
+private fn started(d: Dec) -> bool {
     match d {
         None_ => false
         _ => true
@@ -222,7 +222,7 @@ impl Decoder {
 }
 
 /// Decodes a whole buffer.
-pub fn decode(fmt: Format, data: List[u8], lim: compression.Limits) -> Result[List[u8], compression.Error] {
+fn decode(fmt: Format, data: List[u8], lim: compression.Limits) -> Result[List[u8], compression.Error] {
     let mut d = decoder(fmt, lim)
     let mut out: List[u8] = List.new()
     d.feed(data, inout out)?
@@ -230,7 +230,7 @@ pub fn decode(fmt: Format, data: List[u8], lim: compression.Limits) -> Result[Li
     Ok(out)
 }
 
-type Enc =
+private type Enc =
     | EG(gzip.Encoder)
     | EZ(zlib.Encoder)
     | ER(deflate.Deflater)
@@ -240,11 +240,11 @@ type Enc =
 
 /// An encoder for any format that can be written: gzip, zlib (and `Deflate`), raw deflate,
 /// zstd, identity. Make one with `encoder(format, level)`.
-pub type Encoder = { e: Enc, copied: u64 }
+type Encoder = { e: Enc, copied: u64 }
 
 /// `level` means the format's own scale: 0 to 9 for gzip, zlib and deflate; 0 to 3 for zstd
 /// (see `zstd.encoder`). A negative level is the format's default.
-pub fn encoder(fmt: Format, level: i32) -> Encoder {
+fn encoder(fmt: Format, level: i32) -> Encoder {
     match fmt {
         Gzip => Encoder(EG(gzip.encoder(level)), 0)
         Zlib => Encoder(EZ(zlib.encoder(level)), 0)
@@ -359,7 +359,7 @@ impl Encoder {
 }
 
 /// Encodes a whole buffer.
-pub fn encode(fmt: Format, data: List[u8], level: i32) -> List[u8] {
+fn encode(fmt: Format, data: List[u8], level: i32) -> List[u8] {
     let mut e = encoder(fmt, level)
     let mut out: List[u8] = List.new()
     match e.write(data, inout out) {
@@ -375,13 +375,13 @@ pub fn encode(fmt: Format, data: List[u8], level: i32) -> List[u8] {
 
 // ---- Accept-Encoding
 
-fn lower(b: List[u8]) -> List[u8] {
+private fn lower(b: List[u8]) -> List[u8] {
     let mut out: List[u8] = List.new()
     for c in b { out.push(if c >= 65 && c <= 90 { c + 32 } else { c }) }
     out
 }
 
-fn trim(b: List[u8]) -> List[u8] {
+private fn trim(b: List[u8]) -> List[u8] {
     let mut s: usize = 0
     let mut e = b.len()
     while s < e && (b[s] == 32 || b[s] == 9) { s += 1 }
@@ -390,7 +390,7 @@ fn trim(b: List[u8]) -> List[u8] {
 }
 
 // "0", "1", "0.5", "0.123" (up to three decimals) as thousandths; -1 if malformed
-fn qvalue(b: List[u8]) -> i32 {
+private fn qvalue(b: List[u8]) -> i32 {
     if b.len() == 0 { return -1 }
     if b[0] != 48 && b[0] != 49 { return -1 }
     let mut v: i32 = ((b[0] - 48) as i32) * 1000
@@ -408,7 +408,7 @@ fn qvalue(b: List[u8]) -> i32 {
     v
 }
 
-fn coding_names(f: Format) -> List[str] {
+private fn coding_names(f: Format) -> List[str] {
     match f {
         Gzip => List["gzip", "x-gzip"]
         Zlib => List["deflate"]
@@ -425,7 +425,7 @@ fn coding_names(f: Format) -> List[str] {
 /// forbids, `*` stands for the codings not named, a missing q is 1, malformed items are
 /// ignored). None when nothing offered is allowed or the header is empty: send the body as it
 /// is (identity), without a Content-Encoding.
-pub fn negotiate(accept: List[u8], offered: List[Format]) -> Option[Format] {
+fn negotiate(accept: List[u8], offered: List[Format]) -> Option[Format] {
     let mut names: List[List[u8]] = List.new()
     let mut qs: List[i32] = List.new()
     let mut star: i32 = -1

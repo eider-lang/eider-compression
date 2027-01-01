@@ -4,9 +4,9 @@
 import core.sys
 import std.encoding
 
-pub fn v(name: str) -> List[u8] { vs(String.from(name)) }
+fn v(name: str) -> List[u8] { vs(String.from(name)) }
 
-pub fn vs(name: String) -> List[u8] {
+fn vs(name: String) -> List[u8] {
     if name == String.from("raw0_empty") { return unhex("010000ffff") }
     if name == String.from("raw1_empty") { return unhex("0300") }
     if name == String.from("raw6_empty") { return unhex("0300") }
@@ -128,7 +128,7 @@ pub fn vs(name: String) -> List[u8] {
     List.new()
 }
 
-fn unhex(s: str) -> List[u8] {
+private fn unhex(s: str) -> List[u8] {
     match encoding.unhex(sys.lit(s)) {
         Ok(b) => b
         Err(_) => List.new()
@@ -136,6 +136,6 @@ fn unhex(s: str) -> List[u8] {
 }
 
 /// The names of every vector.
-pub fn names() -> List[str] {
+fn names() -> List[str] {
     List["raw0_empty", "raw1_empty", "raw6_empty", "raw9_empty", "fixed_empty", "huff_empty", "rle_empty", "zlib6_empty", "gz6_empty", "zst1_empty", "zst3_empty", "zst19_empty", "raw0_one", "raw1_one", "raw6_one", "raw9_one", "fixed_one", "huff_one", "rle_one", "zlib6_one", "gz6_one", "zst1_one", "zst3_one", "zst19_one", "raw0_hello", "raw1_hello", "raw6_hello", "raw9_hello", "fixed_hello", "huff_hello", "rle_hello", "zlib6_hello", "gz6_hello", "zst1_hello", "zst3_hello", "zst19_hello", "raw0_text", "raw1_text", "raw6_text", "raw9_text", "fixed_text", "huff_text", "rle_text", "zlib6_text", "gz6_text", "zst1_text", "zst3_text", "zst19_text", "raw0_zeros", "raw1_zeros", "raw6_zeros", "raw9_zeros", "fixed_zeros", "huff_zeros", "rle_zeros", "zlib6_zeros", "gz6_zeros", "zst1_zeros", "zst3_zeros", "zst19_zeros", "raw0_bytes", "raw1_bytes", "raw6_bytes", "raw9_bytes", "fixed_bytes", "huff_bytes", "rle_bytes", "zlib6_bytes", "gz6_bytes", "zst1_bytes", "zst3_bytes", "zst19_bytes", "gz_name", "gz_all", "gz_hcrc", "gz_two", "gz_pad", "zlib_dict_input", "zlib_dict", "zlib_level1", "zlib_level9", "zst_two_frames", "zst_skippable", "zst3_big", "zst19_big", "raw6_big", "bad_blocktype", "bad_stored", "bad_dist", "bad_sym286", "bad_dist30", "bad_hlit", "bad_oversub", "bad_repeat", "bad_zlib_check", "bad_zlib_method", "bad_zlib_adler", "bad_zlib_trailing", "bad_gz_magic", "bad_gz_method", "bad_gz_flags", "bad_gz_crc", "bad_gz_size", "bad_gz_garbage", "bad_gz_hcrc", "bad_zst_magic", "bad_zst_csum", "bad_zst_reserved", "bad_zst_window", "bad_zst_fcs", "bad_zst_dict", "bad_zst_blocktype", "bad_zst_blocksize", "zst_rle_bomb", "bad_zst_short", "bad_zst_fcs_mismatch", "zeros_gz", "zeros_raw"]
 }

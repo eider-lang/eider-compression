@@ -17,7 +17,7 @@ import std.time
 import compression
 import compression.codec as codec
 
-fn stream_error(e: compression.Error) -> ioerror.Error {
+private fn stream_error(e: compression.Error) -> ioerror.Error {
     let kind = match e.kind {
         compression.Truncated => ioerror.UnexpectedEof
         _ => ioerror.InvalidData
@@ -26,11 +26,11 @@ fn stream_error(e: compression.Error) -> ioerror.Error {
 }
 
 /// Reads the decoded bytes of a compressed Reader.
-pub type DecodeReader[R] = { inner: R, dec: codec.Decoder, out: List[u8], opos: usize, eof: bool, chunk: usize }
+type DecodeReader[R] = { inner: R, dec: codec.Decoder, out: List[u8], opos: usize, eof: bool, chunk: usize }
 
 /// A Reader of the decoded bytes of `r`, in `format`, under the limits `lim`. It reads `r` in
 /// pieces of 4 KiB, so that a bomb is stopped after at most one piece's output.
-pub fn decode_reader[R: stream.Reader](r: R, format: codec.Format, lim: compression.Limits) -> DecodeReader[R] {
+fn decode_reader[R: stream.Reader](r: R, format: codec.Format, lim: compression.Limits) -> DecodeReader[R] {
     DecodeReader(r, codec.decoder(format, lim), List.new(), 0, false, 4096)
 }
 
@@ -108,11 +108,11 @@ impl[R: stream.Reader] stream.Reader for DecodeReader[R] {
 
 /// Writes plain bytes as compressed bytes to a Writer. Call `close` when done: it writes the
 /// end of the stream (the last block and the checksum) and flushes.
-pub type EncodeWriter[W] = { inner: W, enc: codec.Encoder, closed: bool }
+type EncodeWriter[W] = { inner: W, enc: codec.Encoder, closed: bool }
 
 /// A Writer that compresses what is written to it in `format` (at `level`, see `codec.encoder`)
 /// and writes the result to `w`.
-pub fn encode_writer[W: stream.Writer](w: W, format: codec.Format, level: i32) -> EncodeWriter[W] {
+fn encode_writer[W: stream.Writer](w: W, format: codec.Format, level: i32) -> EncodeWriter[W] {
     EncodeWriter(w, codec.encoder(format, level), false)
 }
 

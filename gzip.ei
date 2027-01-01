@@ -12,30 +12,30 @@ import compression
 import compression.checksum as ck
 import compression.deflate as deflate
 
-const PH_HEADER: u32 = 0
-const PH_BODY: u32 = 1
-const PH_TRAILER: u32 = 2
-const PH_BETWEEN: u32 = 3
-const PH_FAILED: u32 = 4
+private const PH_HEADER: u32 = 0
+private const PH_BODY: u32 = 1
+private const PH_TRAILER: u32 = 2
+private const PH_BETWEEN: u32 = 3
+private const PH_FAILED: u32 = 4
 
 /// What a member's header said.
-pub type Header = {
+type Header = {
     mtime: u32, os: u8, text: bool, xfl: u8,
     name: List[u8], comment: List[u8], extra: List[u8],
 }
 
-fn empty_header() -> Header { Header(0, 255, false, 0, List.new(), List.new(), List.new()) }
+private fn empty_header() -> Header { Header(0, 255, false, 0, List.new(), List.new(), List.new()) }
 
 // header parsing phases
-const H_FIXED: u32 = 0
-const H_XLEN: u32 = 1
-const H_EXTRA: u32 = 2
-const H_NAME: u32 = 3
-const H_COMMENT: u32 = 4
-const H_CRC: u32 = 5
+private const H_FIXED: u32 = 0
+private const H_XLEN: u32 = 1
+private const H_EXTRA: u32 = 2
+private const H_NAME: u32 = 3
+private const H_COMMENT: u32 = 4
+private const H_CRC: u32 = 5
 
 /// A streaming gzip decoder. Make one with `decoder(limits)`.
-pub type Decoder = {
+type Decoder = {
     lim: compression.Limits, inf: deflate.Inflater, phase: u32,
     hstate: u32, hflg: u8, hraw: List[u8], hcnt: usize, xlen: usize,
     trail: List[u8], crc: ck.Crc32, info: Header,
@@ -43,12 +43,12 @@ pub type Decoder = {
     err: Option[compression.Error],
 }
 
-pub fn decoder(lim: compression.Limits) -> Decoder {
+fn decoder(lim: compression.Limits) -> Decoder {
     Decoder(lim, deflate.inflater(lim), PH_HEADER, H_FIXED, 0, List.new(), 0, 0,
             List.new(), ck.crc32_new(), empty_header(), 0, true, 0, 0, 0, None)
 }
 
-fn fail_at(inout d: Decoder, kind: compression.Kind, msg: str, off: u64) -> compression.Error {
+private fn fail_at(inout d: Decoder, kind: compression.Kind, msg: str, off: u64) -> compression.Error {
     d.phase = PH_FAILED
     let e = compression.error(kind, msg, off)
     d.err = Some(e.copy())
@@ -289,11 +289,11 @@ impl Decoder {
 }
 
 /// Decodes gzip data (all members) with the default limits.
-pub fn decompress(data: List[u8]) -> Result[List[u8], compression.Error] {
+fn decompress(data: List[u8]) -> Result[List[u8], compression.Error] {
     decompress_with(data, compression.limits())
 }
 
-pub fn decompress_with(data: List[u8], lim: compression.Limits) -> Result[List[u8], compression.Error] {
+fn decompress_with(data: List[u8], lim: compression.Limits) -> Result[List[u8], compression.Error] {
     let mut d = decoder(lim)
     let mut out: List[u8] = List.new()
     d.feed(data, inout out)?
@@ -302,9 +302,9 @@ pub fn decompress_with(data: List[u8], lim: compression.Limits) -> Result[List[u
 }
 
 /// A streaming gzip encoder. Make one with `encoder(level)`.
-pub type Encoder = { def: deflate.Deflater, crc: ck.Crc32, started: bool, head: Header, mtime_set: bool }
+type Encoder = { def: deflate.Deflater, crc: ck.Crc32, started: bool, head: Header, mtime_set: bool }
 
-pub fn encoder(level: i32) -> Encoder {
+fn encoder(level: i32) -> Encoder {
     Encoder(deflate.deflater(level), ck.crc32_new(), false, empty_header(), false)
 }
 
@@ -385,7 +385,7 @@ impl Encoder {
 }
 
 /// Compresses `data` to a gzip member; `level` is 0 to 9 (6 is the default, -1 means it).
-pub fn compress(data: List[u8], level: i32) -> List[u8] {
+fn compress(data: List[u8], level: i32) -> List[u8] {
     let mut e = encoder(level)
     let mut out: List[u8] = List.new()
     match e.write(data, inout out) {

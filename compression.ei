@@ -20,7 +20,7 @@
 import std.checked
 
 /// What went wrong.
-pub type Kind =
+type Kind =
     | Truncated
     | Corrupt
     | Checksum
@@ -44,7 +44,7 @@ pub type Kind =
 /// - `Trailing`: bytes follow the end of the stream where none may.
 /// - `Dictionary`: a preset dictionary is needed or is the wrong one.
 /// - `Closed`: the decoder or encoder was used after it finished or failed.
-pub type Error = { kind: Kind, message: String, offset: u64 }
+type Error = { kind: Kind, message: String, offset: u64 }
 
 impl Show for Error {
     fn show(self, inout out: String) {
@@ -55,7 +55,7 @@ impl Show for Error {
     }
 }
 
-pub fn error(kind: Kind, message: str, offset: u64) -> Error { Error(kind, String.from(message), offset) }
+fn error(kind: Kind, message: str, offset: u64) -> Error { Error(kind, String.from(message), offset) }
 
 /// Limits against decompression bombs. A zero field means "no limit" for that check.
 ///
@@ -69,17 +69,17 @@ pub fn error(kind: Kind, message: str, offset: u64) -> Error { Error(kind, Strin
 /// - `max_window`: the largest zstd window a frame may declare (the decoder keeps that much
 ///   history).
 /// - `max_header`: the largest gzip header (name, comment, extra field) accepted.
-pub type Limits = { max_output: u64, max_ratio: u64, ratio_floor: u64, max_window: u64, max_header: u64 }
+type Limits = { max_output: u64, max_ratio: u64, ratio_floor: u64, max_window: u64, max_header: u64 }
 
 /// The defaults: 64 MiB of output, ratio 1100 above 4 MiB of output, an 8 MiB zstd window,
 /// 64 KiB of gzip header.
-pub fn limits() -> Limits { Limits(67108864, 1100, 4194304, 8388608, 65536) }
+fn limits() -> Limits { Limits(67108864, 1100, 4194304, 8388608, 65536) }
 
 /// No limits at all, for input you trust.
-pub fn unlimited() -> Limits { Limits(0, 0, 0, 0, 65536) }
+fn unlimited() -> Limits { Limits(0, 0, 0, 0, 65536) }
 
 /// `limits()` with a different `max_output`.
-pub fn limit_output(max_output: u64) -> Limits {
+fn limit_output(max_output: u64) -> Limits {
     let mut l = limits()
     l.max_output = max_output
     l
@@ -88,7 +88,7 @@ pub fn limit_output(max_output: u64) -> Limits {
 /// How much output a decoder may have produced after reading `fed` bytes of input: the
 /// smaller of `max_output` and the larger of `ratio_floor` and `max_ratio * fed` (a zero limit
 /// does not apply).
-pub fn output_cap(lim: Limits, fed: u64) -> u64 {
+fn output_cap(lim: Limits, fed: u64) -> u64 {
     let mut cap: u64 = 18446744073709551615
     if lim.max_output != 0 { cap = lim.max_output.copy() }
     if lim.max_ratio != 0 {
@@ -103,7 +103,7 @@ pub fn output_cap(lim: Limits, fed: u64) -> u64 {
 
 /// The error for output that passed `output_cap(lim, fed)`: `TooLarge` when `max_output` was
 /// the cap, `RatioExceeded` when the ratio was.
-pub fn over_error(lim: Limits, fed: u64, what: str, offset: u64) -> Error {
+fn over_error(lim: Limits, fed: u64, what: str, offset: u64) -> Error {
     if lim.max_output != 0 && output_cap(lim, fed) == lim.max_output {
         let mut m = String.from(what)
         m.push_str(": output over the limit")
