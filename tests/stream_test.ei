@@ -2,7 +2,6 @@
 // flushes (what was flushed can be decoded from the output so far), codec's format choice, and the
 // std/stream adapters (a Reader that decodes, a Writer that encodes).
 
-import core.sys
 import std.stream
 import compression
 import compression.codec as codec
@@ -134,14 +133,14 @@ fn main() uses io {
     let mut e = codec.encoder(codec.Gzip, 6)
     let mut sink: List[u8] = List.new()
     let r1 = e.finish(inout sink)
-    match e.write(sys.lit("x"), inout sink) {
+    match e.write("x".bytes(), inout sink) {
         Ok(_) => print("FAIL write after finish")
         Err(x) => print("write after finish: {x.kind}")
     }
 
     // names
     for n in List["gzip", "GZIP", "x-gzip", "deflate", "zstd", "identity", "br", "compress"] {
-        match codec.format_of(sys.lit(n)) {
+        match codec.format_of(n.bytes()) {
             Some(f) => print("{n} -> {fmt_name(f)} ({codec.name(f)})")
             None => print("{n} -> none")
         }
@@ -214,7 +213,7 @@ fn main() uses io {
     let mut b3 = 0
     util.expect(String.from("encode writer"), decode_chunks(codec.Gzip, w.inner().bytes(), 4096), data, inout b3)
     print("encode writer: {wok && b3 == 0}")
-    match w.write(sys.lit("more")) {
+    match w.write("more".bytes()) {
         Ok(_) => print("FAIL encode writer: wrote after close")
         Err(x) => print("encode writer after close: {x.kind}")
     }

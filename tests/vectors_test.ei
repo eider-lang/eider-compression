@@ -131,7 +131,7 @@ fn main() uses io {
         Ok(_) => util.check("zlib stream with a preset dictionary", util.same(zo, hello) && zd.done())
         Err(e) => print("FAIL zlib_dict: {show_err(e)}")
     }
-    let mut zw = zlib.decoder_with_dictionary(compression.limits(), sys.lit("not the dictionary"))
+    let mut zw = zlib.decoder_with_dictionary(compression.limits(), "not the dictionary".bytes())
     let mut zo2: List[u8] = List.new()
     match zw.feed(vectors.v("zlib_dict"), inout zo2) {
         Ok(_) => print("FAIL zlib_dict: wrong dictionary accepted")

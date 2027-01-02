@@ -1,7 +1,6 @@
 //! Test vectors made by the reference implementations (scripts/gen-vectors.py): zlib's deflate,
 //! zlib and gzip framing, and libzstd. Each is a hex string; `v(name)` decodes it.
 
-import core.sys
 import std.encoding
 
 fn v(name: str) -> List[u8] { vs(String.from(name)) }
@@ -129,7 +128,7 @@ fn vs(name: String) -> List[u8] {
 }
 
 private fn unhex(s: str) -> List[u8] {
-    match encoding.unhex(sys.lit(s)) {
+    match encoding.unhex(s.bytes()) {
         Ok(b) => b
         Err(_) => List.new()
     }

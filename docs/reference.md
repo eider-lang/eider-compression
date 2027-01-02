@@ -27,8 +27,8 @@ level)` is a Writer that compresses what is written into another (`close()` writ
 
 ```eider
 let mut w = streams.encode_writer(stream.buffer(), codec.Gzip, 6)
-w.write(sys.lit("line one\n"))
-w.write(sys.lit("line two\n"))
+w.write("line one\n".bytes())
+w.write("line two\n".bytes())
 w.close()
 let mut r = streams.decode_reader(stream.reader(w.inner().bytes()), codec.Gzip, compression.limits())
 r.read_text()          // "line one\nline two\n"

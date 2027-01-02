@@ -1,9 +1,8 @@
-import core.sys
 import compression.checksum as ck
 
 fn hex(n: u64) -> String {
     let mut s = String.from("")
-    let digits = sys.lit("0123456789abcdef")
+    let digits = "0123456789abcdef".bytes()
     let mut i: i32 = 15
     let mut started = false
     while i >= 0 {
@@ -28,14 +27,14 @@ fn pattern(n: usize) -> List[u8] {
 
 fn main() uses io {
     show("crc32 empty", ck.crc32(List.new()) as u64)
-    show("crc32 123456789", ck.crc32(sys.lit("123456789")) as u64)
-    show("crc32 fox", ck.crc32(sys.lit("The quick brown fox jumps over the lazy dog")) as u64)
+    show("crc32 123456789", ck.crc32("123456789".bytes()) as u64)
+    show("crc32 fox", ck.crc32("The quick brown fox jumps over the lazy dog".bytes()) as u64)
     show("adler32 empty", ck.adler32(List.new()) as u64)
-    show("adler32 Wikipedia", ck.adler32(sys.lit("Wikipedia")) as u64)
+    show("adler32 Wikipedia", ck.adler32("Wikipedia".bytes()) as u64)
     show("xxh64 empty", ck.xxh64(List.new()))
-    show("xxh64 a", ck.xxh64(sys.lit("a")))
-    show("xxh64 abc", ck.xxh64(sys.lit("abc")))
-    show("xxh64 fox", ck.xxh64(sys.lit("The quick brown fox jumps over the lazy dog")))
+    show("xxh64 a", ck.xxh64("a".bytes()))
+    show("xxh64 abc", ck.xxh64("abc".bytes()))
+    show("xxh64 fox", ck.xxh64("The quick brown fox jumps over the lazy dog".bytes()))
     let p = pattern(100000)
     show("crc32 pattern", ck.crc32(p) as u64)
     show("adler32 pattern", ck.adler32(p) as u64)

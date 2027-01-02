@@ -1,6 +1,5 @@
 // The examples of README.md, docs/reference.md and docs/http.md, run: they must keep compiling and doing what the text says.
 
-import core.sys
 import std.stream
 import compression
 import compression.codec as codec
@@ -10,7 +9,7 @@ import compression.zstd as zstd
 
 // ---- README, "Whole buffers"
 fn whole_buffers() uses io {
-    let text = sys.lit("hello hello hello hello hello")
+    let text = "hello hello hello hello hello".bytes()
     let packed = gzip.compress(text, 6)
     match gzip.decompress(packed) {
         Ok(back) => print("gzip: {back.len()} bytes back from {packed.len()}")
@@ -50,16 +49,16 @@ fn pick(accept: str) -> Option[codec.Format] {
 
 fn main() uses io {
     whole_buffers()
-    let packed = gzip.compress(sys.lit("streamed in pieces, streamed in pieces"), 6)
+    let packed = gzip.compress("streamed in pieces, streamed in pieces".bytes(), 6)
     match decode_pieces(List[packed.slice(0, 7), packed.slice(7, 15), packed.slice(15, packed.len())]) {
         Ok(o) => print("pieces: {o.len()} bytes")
         Err(e) => print("pieces failed: {e}")
     }
-    match decode_body(sys.lit("GZIP"), packed) {
+    match decode_body("GZIP".bytes(), packed) {
         Ok(o) => print("Content-Encoding: GZIP -> {o.len()} bytes")
         Err(e) => print("failed: {e}")
     }
-    match decode_body(sys.lit("br"), packed) {
+    match decode_body("br".bytes(), packed) {
         Ok(o) => print("br -> {o.len()} bytes")
         Err(e) => print("Content-Encoding: br -> {e.kind}")
     }
@@ -75,11 +74,11 @@ fn main() uses io {
     }
     // docs/reference.md, "Streams": the `std/stream` adapters
     let mut w = streams.encode_writer(stream.buffer(), codec.Gzip, 6)
-    match w.write(sys.lit("line one\n")) {
+    match w.write("line one\n".bytes()) {
         Ok(_) => {}
         Err(e) => print("write: {e}")
     }
-    match w.write(sys.lit("line two\n")) {
+    match w.write("line two\n".bytes()) {
         Ok(_) => {}
         Err(e) => print("write: {e}")
     }

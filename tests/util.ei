@@ -1,7 +1,6 @@
 // Helpers of the tests: the inputs of tests/vectors.ei (made the same way as in scripts/gen-vectors.py),
 // a deterministic generator for data, and small printing helpers.
 
-import core.sys
 import std.encoding
 import compression
 
@@ -80,12 +79,12 @@ fn zeros(n: usize) -> List[u8] { List.filled(0, n) }
 /// The named input of the vectors.
 fn input(name: str) -> List[u8] {
     if name == "empty" { return List.new() }
-    if name == "one" { return sys.lit("a") }
+    if name == "one" { return "a".bytes() }
     if name == "hello" {
         let mut out: List[u8] = List.new()
         let mut i = 0
         while i < 10 {
-            out.extend(sys.lit("Hello, hello, hello, world! "))
+            out.extend("Hello, hello, hello, world! ".bytes())
             i += 1
         }
         return out

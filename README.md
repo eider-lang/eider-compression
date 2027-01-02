@@ -40,7 +40,7 @@ import compression.zstd as zstd
 import core.sys
 
 fn main() uses io {
-    let text = sys.lit("hello hello hello hello hello")
+    let text = "hello hello hello hello hello".bytes()
     let packed = gzip.compress(text, 6)               // level 1..9
     match gzip.decompress(packed) {                   // Result[List[u8], compression.Error]
         Ok(back) => print("gzip: {back.len()} bytes back from {packed.len()}")
@@ -79,7 +79,7 @@ fn decode_pieces(pieces: List[List[u8]]) -> Result[List[u8], compression.Error] 
 }
 
 fn main() uses io {
-    let packed = gzip.compress(sys.lit("streamed in pieces, streamed in pieces"), 6)
+    let packed = gzip.compress("streamed in pieces, streamed in pieces".bytes(), 6)
     match decode_pieces(List[packed.slice(0, 7), packed.slice(7, packed.len())]) {
         Ok(o) => print("pieces: {o.len()} bytes")
         Err(e) => print("pieces failed: {e}")
